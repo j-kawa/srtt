@@ -122,6 +122,8 @@ class Route:
 
 
 def is_point_ingame(point: RawRoutePoint) -> bool:
+    if point.line == 0:  # lublin hack
+        return False
     return point.nameOfPoint in INGAME_POINTS
 
 

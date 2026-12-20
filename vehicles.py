@@ -14,7 +14,7 @@ class Vehicle:
 
 IDENT_REGEX = re.compile(
     r"(?P<model>[-\w/ ]+)"
-    r"(:(?P<brake>[A-Z][A-Z\d]*))?"
+    r"(:(?P<brake>[A-Z]\w*))?"
     r"(:(?P<cargo_weight>\d*(\.\d*)?))?"
     r"(@(?P<cargo>[-\w]*))?"
 )
