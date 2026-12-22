@@ -13,7 +13,7 @@ class TestConsts(unittest.TestCase):
 
     def test_points(self) -> None:
         duplicates = set(duplicates_everseen(chain.from_iterable(
-            consts.DLC_POINTS.values()
+            consts.DLC_POINTS.values(),
         )))
         self.assertFalse(duplicates, "duplicate points")
 
@@ -52,14 +52,14 @@ class TestDb(unittest.TestCase):
             "SELECT -- 1; SELECT 1;\n"
             "       1;\n"
             "SELECT ';'\n"
-            ";SELECT ';';SELECT 1;\n "
+            ";SELECT ';';SELECT 1;\n ",
         )
         self.assertEqual(stmts, [
             "SELECT 1;",
             "SELECT -- 1; SELECT 1;\n       1;",
             "SELECT ';'\n;",
             "SELECT ';';",
-            "SELECT 1;"
+            "SELECT 1;",
         ])
 
         for sql in "SELECT ';'\n", "SELECT 1; SELECT 1", "SELECT 1 --;":

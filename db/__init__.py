@@ -1,7 +1,7 @@
 import dataclasses
 import sqlite3
+import typing as t
 from types import TracebackType
-from typing import TYPE_CHECKING, Optional, Type, TypeVar
 
 from pydantic import TypeAdapter
 
@@ -9,17 +9,17 @@ from .expr import Expr, Order, Param
 from .migrations import MIGRATIONS
 
 
-if TYPE_CHECKING:
+if t.TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
 
-M = TypeVar("M", bound="DataclassInstance")
+M = t.TypeVar("M", bound="DataclassInstance")
 
 
-def _get_table_fields(model: Type[M]) -> tuple[str, list[str]]:
+def _get_table_fields(model: type[M]) -> tuple[str, list[str]]:
     return (
         model.__name__.lower(),
-        [f.name for f in dataclasses.fields(model)]
+        [f.name for f in dataclasses.fields(model)],
     )
 
 
@@ -48,15 +48,15 @@ def _split_stmts(sql: str) -> list[str]:
 
 class Transaction:
 
-    def __init__(self, cur: sqlite3.Cursor):
+    def __init__(self, cur: sqlite3.Cursor) -> None:
         self._cur = cur
 
     def select(
             self,
-            model: Type[M],
-            where: Optional[Expr] = None,
-            order: Optional[list[Order]] = None,
-            limit: Optional[int] = None,
+            model: type[M],
+            where: t.Optional[Expr] = None,
+            order: t.Optional[list[Order]] = None,
+            limit: t.Optional[int] = None,
     ) -> list[tuple[int, M]]:
         table, fields = _get_table_fields(model)
 
@@ -90,7 +90,7 @@ class Transaction:
             self,
             model: type[M],
             values: dict[str, Param],
-            where: Optional[Expr] = None,
+            where: t.Optional[Expr] = None,
     ) -> None:
         if not values:
             return
@@ -120,7 +120,7 @@ class Transaction:
 
 class TransactionManager:
 
-    def __init__(self, conn: sqlite3.Connection, exclusive: bool):
+    def __init__(self, conn: sqlite3.Connection, *, exclusive: bool) -> None:
         self._cur = conn.cursor()
         self.exclusive = exclusive
 
@@ -130,9 +130,9 @@ class TransactionManager:
 
     def __exit__(
             self,
-            exc_type: Optional[Type[BaseException]],
-            exc: Optional[BaseException],
-            traceback: Optional[TracebackType],
+            exc_type: t.Optional[type[BaseException]],
+            exc: t.Optional[BaseException],
+            traceback: t.Optional[TracebackType],
     ) -> None:
         self._cur.execute("COMMIT" if exc_type is None else "ROLLBACK")
         self._cur.close()
@@ -140,7 +140,7 @@ class TransactionManager:
 
 class Database:
 
-    def __init__(self, path: str, trace: bool = False):
+    def __init__(self, path: str, *, trace: bool = False) -> None:
         # todo: change in python 3.12
         self._conn = sqlite3.connect(path, isolation_level=None)
         if trace:
@@ -154,14 +154,14 @@ class Database:
 
     def __exit__(
             self,
-            exc_type: Optional[Type[BaseException]],
-            exc: Optional[BaseException],
-            traceback: Optional[TracebackType],
+            exc_type: t.Optional[type[BaseException]],
+            exc: t.Optional[BaseException],
+            traceback: t.Optional[TracebackType],
     ) -> None:
         self.close()
 
-    def transaction(self, exclusive: bool = False) -> TransactionManager:
-        return TransactionManager(self._conn, exclusive)
+    def transaction(self, *, exclusive: bool = False) -> TransactionManager:
+        return TransactionManager(self._conn, exclusive=exclusive)
 
 
 def migrate(db: Database) -> None:

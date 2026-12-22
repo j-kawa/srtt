@@ -1,9 +1,9 @@
-from typing import Generic, Literal, Optional, TypeVar
+import typing as t
 
 from pydantic import BaseModel, Field, RootModel
 
 
-T = TypeVar("T")
+T = t.TypeVar("T")
 
 
 class Meta(BaseModel):
@@ -11,38 +11,38 @@ class Meta(BaseModel):
 
 
 class RawRoutePoint(BaseModel):
-    stationCategory: Optional[Literal["A", "B", "C", "D", "E"]]
+    stationCategory: t.Optional[t.Literal["A", "B", "C", "D", "E"]]
     trainType: str = Field(pattern=r"[A-Z]{3}")
     nameOfPoint: str
     nameForPerson: str
     displayedTrainNumber: str = Field(pattern=r"\d+")
     mileage: float
     maxSpeed: int
-    stopType: Literal["CommercialStop", "NoncommercialStop", "NoStopOver"]
-    supervisedBy: Optional[str]
+    stopType: t.Literal["CommercialStop", "NoncommercialStop", "NoStopOver"]
+    supervisedBy: t.Optional[str]
     radioChanels: str
     pointId: str = Field(pattern=r"\d+")
-    track: Optional[int]
-    arrivalTime: Optional[str] = Field(
-        pattern=r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"
+    track: t.Optional[int]
+    arrivalTime: t.Optional[str] = Field(
+        pattern=r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}",
     )
-    departureTime: Optional[str] = Field(
-        pattern=r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"
+    departureTime: t.Optional[str] = Field(
+        pattern=r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}",
     )
-    platform: Optional[str] = Field(pattern=r"[IVX]*")
+    platform: t.Optional[str] = Field(pattern=r"[IVX]*")
     line: int
 
 
 class RawRoute(BaseModel):
     trainWeight: int
     trainLength: int
-    locoType: Optional[str]
+    locoType: t.Optional[str]
     trainName: str
     startStation: str
     endStation: str
-    trainNoInternational: Literal[""]
+    trainNoInternational: t.Literal[""]
     trainNoLocal: str = Field(pattern=r"\d+")
-    continuesAs: Literal[""]
+    continuesAs: t.Literal[""]
     endsAt: str = Field(pattern=r"\d\d:\d\d:\d\d")
     startsAt: str = Field(pattern=r"\d\d:\d\d:\d\d")
     runId: str
@@ -53,7 +53,7 @@ class RawRoutes(RootModel[list[RawRoute]]):
     root: list[RawRoute]
 
 
-class RawResponse(BaseModel, Generic[T]):
+class RawResponse(BaseModel, t.Generic[T]):
     result: bool
     data: T
     count: int
@@ -86,7 +86,7 @@ class RawTrain(BaseModel):
     TrainData: TrainData
     RunId: str
     id: str
-    Type: Literal["user", "bot"]
+    Type: t.Literal["user", "bot"]
 
 
 class RawTrains(RootModel[list[RawTrain]]):

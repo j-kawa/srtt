@@ -1,6 +1,6 @@
 import json
 import os
-from typing import Any, Optional
+import typing as t
 
 from external.client import ApiClient
 from external.models import Meta
@@ -9,7 +9,7 @@ from utils import pick_codes, time_millis, time_secs
 
 class Saver:
 
-    def __init__(self, directory: str):
+    def __init__(self, directory: str) -> None:
         self.directory = directory
         self.mkdir_cache = set[str]()
 
@@ -19,15 +19,15 @@ class Saver:
         os.makedirs(path, exist_ok=True)
         self.mkdir_cache.add(path)
 
-    def save_json(self, path_parts: list[str], obj: Any) -> None:
+    def save_json(self, path_parts: list[str], obj: t.Any) -> None:
         path = os.path.join(self.directory, *path_parts)
         self._ensure_dir_exists(os.path.dirname(path))
         print("SAVE", path)
-        with open(path, "wt") as f:
+        with open(path, "w") as f:
             json.dump(obj, f, indent=2, ensure_ascii=False)
 
 
-def sync(api: ApiClient, dst: str, only_code: Optional[str]) -> None:
+def sync(api: ApiClient, dst: str, only_code: t.Optional[str]) -> None:
     saver = Saver(dst)
 
     meta = Meta(sync_ts=time_secs())

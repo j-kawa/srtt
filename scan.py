@@ -1,4 +1,4 @@
-from typing import Optional
+import typing as t
 
 from db import Database, Transaction
 from db.expr import All, Desc, Eq, Field, Value
@@ -12,7 +12,7 @@ def get_last_train(
         tx: Transaction,
         server: str,
         train_number: str,
-) -> Optional[tuple[int, Train]]:
+) -> t.Optional[tuple[int, Train]]:
     trains = tx.select(
         model=Train,
         where=All(
@@ -28,9 +28,7 @@ def get_last_train(
 def train_is_new(current: Train, previous: Train) -> bool:
     if current.composition != previous.composition:
         return True
-    if current.first_seen - previous.last_seen >= 12 * 3600:  # 12 hours
-        return True
-    return False
+    return current.first_seen - previous.last_seen >= 12 * 3600  # 12 hours
 
 
 def update_trains(
@@ -70,7 +68,7 @@ def update_trains(
         )
 
 
-def scan(db: Database, api: ApiClient, only_code: Optional[str]) -> None:
+def scan(db: Database, api: ApiClient, only_code: t.Optional[str]) -> None:
     servers = api.get_servers()
     all_codes = [server.ServerCode for server in servers.root]
     codes = pick_codes(only_code, all_codes)

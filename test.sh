@@ -17,8 +17,7 @@ while IFS=: read -r name cmd; do
 done <<EOF
 mypy:mypy .
 tests.py:python -m unittest tests
-flake8:flake8 .
-isort:isort -c .
+ruff:ruff check
 EOF
 
 exit $is_failed

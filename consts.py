@@ -334,7 +334,7 @@ DLC_POINTS: dict[t.Optional[Dlc], list[str]] = {
         "Zalesie Krasieńskie",
         "Zarzeka",
         "Zawadówka",
-    ]
+    ],
 }
 
 DLC_CONTROLLABLE_POINTS: dict[t.Optional[Dlc], dict[str, str]] = {
@@ -464,7 +464,7 @@ MAIN_UNITS = {
 INGAME_POINTS = frozenset(chain.from_iterable(DLC_POINTS.values()))
 
 CONTROLLABLE_POINTS = dict(chain.from_iterable(
-    map(dict.items, DLC_CONTROLLABLE_POINTS.values())
+    map(dict.items, DLC_CONTROLLABLE_POINTS.values()),
 ))
 
 

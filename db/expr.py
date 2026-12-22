@@ -1,20 +1,20 @@
-from typing import Optional, Union
+import typing as t
 
 
-Param = Optional[Union[int, str, float]]
+Param = t.Optional[t.Union[int, str, float]]
 
 
-class Expr:
+class Expr(t.Protocol):
     def to_sql(self, params: list[Param]) -> str:
-        raise NotImplementedError()
+        ...
 
 
 class Field(Expr):
-    # todo: 3.11: LiteralString
-    def __init__(self, name: str):
+    def __init__(self, name: t.LiteralString) -> None:
         self.name = name
 
     def to_sql(self, params: list[Param]) -> str:
+        del params
         return self.name
 
 
@@ -30,7 +30,7 @@ class Value(Expr):
 class BinOper(Expr):
     OPERATOR: str
 
-    def __init__(self, lhs: Expr, rhs: Expr):
+    def __init__(self, lhs: Expr, rhs: Expr) -> None:
         self.lhs = lhs
         self.rhs = rhs
 
@@ -52,7 +52,7 @@ class Combinable(Expr):
     SEP: str
     EMPTY: str
 
-    def __init__(self, *expressions: Expr):
+    def __init__(self, *expressions: Expr) -> None:
         self.expressions = expressions
 
     def to_sql(self, params: list[Param]) -> str:
@@ -73,7 +73,7 @@ class All(Combinable):
 class Order:
     ORD: str
 
-    def __init__(self, field: str):
+    def __init__(self, field: str) -> None:
         self.field = field
 
     def to_sql(self) -> str:

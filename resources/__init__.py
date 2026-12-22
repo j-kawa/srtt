@@ -21,7 +21,7 @@ def file_digest(path: str) -> str:
     return gen.hexdigest()[:8]
 
 
-def get_resource_target_name(name: str, is_versioned: bool) -> str:
+def get_resource_target_name(name: str, *, is_versioned: bool) -> str:
     if not is_versioned:
         return name
     root, ext = os.path.splitext(name)
@@ -31,7 +31,7 @@ def get_resource_target_name(name: str, is_versioned: bool) -> str:
 
 def get_resources() -> dict[str, str]:
     return {
-        name: get_resource_target_name(name, is_versioned)
+        name: get_resource_target_name(name, is_versioned=is_versioned)
         for name, is_versioned
         in RESOURCES_VERSIONED.items()
     }

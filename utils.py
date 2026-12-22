@@ -1,17 +1,17 @@
 import time
+import typing as t
 from datetime import datetime
-from typing import Iterable, Optional, Protocol, Self
 
 
-class SupportsLt(Protocol):
-    def __lt__(self, other: Self) -> bool:
+class Orderable(t.Protocol):
+    def __lt__(self, other: t.Self, /) -> bool:
         pass
 
 
 def pick_codes(
-        only_code: Optional[str],
-        all_codes: Iterable[str]
-) -> Iterable[str]:
+        only_code: t.Optional[str],
+        all_codes: t.Iterable[str],
+) -> t.Iterable[str]:
     if not only_code:
         return all_codes
     if only_code not in all_codes:
@@ -19,7 +19,7 @@ def pick_codes(
     return [only_code]
 
 
-def parse_ts(ts: Optional[str]) -> Optional[datetime]:
+def parse_ts(ts: t.Optional[str]) -> t.Optional[datetime]:
     if ts is None:
         return None
     return datetime.strptime(ts, "%Y-%m-%d %H:%M:%S")

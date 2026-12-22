@@ -3,7 +3,7 @@ import os
 import shutil
 import typing as t
 from collections import Counter
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 from itertools import chain
 
 import jinja2
@@ -18,7 +18,7 @@ from external.models import Meta, RawRoutes, RawServers
 from prefix import get_prefixes
 from resources import get_resource_path, get_resources
 from route import Route, RoutePointStatus, StopType, get_routes
-from utils import SupportsLt, pick_codes, time_secs
+from utils import Orderable, pick_codes, time_secs
 from vehicles import parse_vehicle
 
 
@@ -32,7 +32,7 @@ env = jinja2.Environment(
     undefined=jinja2.StrictUndefined,
     lstrip_blocks=True,
     trim_blocks=True,
-    line_statement_prefix='#',
+    line_statement_prefix="#",
     keep_trailing_newline=True,
 )
 
@@ -42,7 +42,7 @@ F = t.TypeVar("F", bound=t.Callable[..., t.Any])
 
 def register_filter(env: jinja2.Environment) -> t.Callable[[F], F]:
     def inner(func: F) -> F:
-        env.filters[func.__name__] = func
+        env.filters[func.__name__.rstrip("_")] = func
         return func
     return inner
 
@@ -54,7 +54,7 @@ def td_minutes(td: timedelta) -> str:
 
 
 @register_filter(env)
-def range(rng: "Range[timedelta]") -> str:
+def range_(rng: "Range[timedelta]") -> str:
     if rng.low == rng.high:
         return str(rng.low)
     return f"{rng.low}-{rng.high}"
@@ -69,7 +69,7 @@ def td_range_minutes(rng: "Range[timedelta]") -> str:
 
 @register_filter(env)
 def to_utc(dt: datetime) -> datetime:
-    return dt.astimezone(timezone.utc)
+    return dt.astimezone(UTC)
 
 
 TCtx = t.TypeVar("TCtx", bound="DataclassInstance")
@@ -90,7 +90,7 @@ class BaseCtx:
 class Template(t.Generic[TCtx]):
     TEMPLATE_PATH: str
 
-    def __init__(self, base_ctx: BaseCtx, ctx: TCtx):
+    def __init__(self, base_ctx: BaseCtx, ctx: TCtx) -> None:
         self.base_ctx = base_ctx
         self.ctx = ctx
 
@@ -99,7 +99,7 @@ class Template(t.Generic[TCtx]):
 
 
 class Renderer:
-    def __init__(self, destdir: str):
+    def __init__(self, destdir: str) -> None:
         self.existing_paths = set[str]()
         self.destdir = destdir
 
@@ -155,7 +155,7 @@ class RouteDisc:
                     # point.line,
                     point.stop_type == StopType.PH,
                 ) for point in points),
-            )
+            ),
         )
 
 
@@ -181,7 +181,7 @@ def get_trainsets(
         db: Database,
         code: str,
         since: int,
-        only: set[str]
+        only: set[str],
 ) -> dict[str, list[TrainSet]]:
     ret = dict[str, list[TrainSet]]()
     with db.transaction() as tx:
@@ -212,30 +212,17 @@ def get_trainsets(
     return ret
 
 
-TLess = t.TypeVar("TLess", bound=SupportsLt)
+TOrd = t.TypeVar("TOrd", bound=Orderable)
 
 
-class Range(t.Generic[TLess]):
-    SEP = "-"
-
-    def __init__(self, low: TLess, high: TLess):
-        self.low = low
-        self.high = high
-        self.fmt = str
-
-    def __str__(self) -> str:
-        raise ValueError()
-        if self.low == self.high:
-            return self.fmt(self.low)
-        return f"{self.fmt(self.low)}{self.SEP}{self.fmt(self.high)}"
+@dataclasses.dataclass
+class Range(t.Generic[TOrd]):
+    low: TOrd
+    high: TOrd
 
     @classmethod
-    def from_minmax(
-            cls,
-            iterable: t.Iterable[TLess],
-            fmt: t.Callable[[TLess], str] = str
-    ) -> t.Self:
-        return cls(*minmax(iterable))
+    def from_minmax(cls, it: t.Iterable[TOrd], /) -> t.Self:
+        return cls(*minmax(it))
 
 
 @dataclasses.dataclass(slots=True)
@@ -455,7 +442,7 @@ def make_start_ctx(
     return StartCtx(server, trains)
 
 
-def prefix_sort_key(disc_prefixes: tuple[RouteDisc, list[str]]) -> SupportsLt:
+def prefix_sort_key(disc_prefixes: tuple[RouteDisc, list[str]]) -> Orderable:
     _, prefixes = disc_prefixes
     return len(prefixes[0]), prefixes
 
@@ -473,10 +460,10 @@ def make_route_ctx(
         groups.setdefault(disc, []).append(route)
 
     group_prefixes = dict[RouteDisc, list[str]]()
-    for disc, routes in groups.items():
-        numbers = {r.train_no for r in routes}
+    for disc, disc_routes in groups.items():
+        numbers = {r.train_no for r in disc_routes}
         group_prefixes[disc] = sorted(
-            get_prefixes(numbers, all_numbers - numbers)
+            get_prefixes(numbers, all_numbers - numbers),
         )
 
     routes_ctx = list[TrainRoute]()
@@ -564,7 +551,7 @@ def iter_train_templates(
     for route in routes:
         prev, next_ = adj[format_route_no(route.train_no, route.route_part)]
         yield TrainTemplate(base_ctx, make_train_ctx(
-            server, route, prev, next_, trainsets
+            server, route, prev, next_, trainsets,
         ))
 
 
@@ -598,7 +585,7 @@ def iter_server_templates(
     ))
     yield RouteTemplate(base_ctx, route_ctx)
     yield from iter_train_templates(
-        server, routes, adj, trainsets, base_ctx
+        server, routes, adj, trainsets, base_ctx,
     )
 
 
@@ -606,7 +593,7 @@ def iter_templates(
         cfg: GenConfig,
         servers: list[Server],
         resources: dict[str, str],
-        last_sync: datetime
+        last_sync: datetime,
 ) -> t.Iterable[Template[t.Any]]:
     week_ago = time_secs() - (7 * 24 * 3600)
     base_ctx = BaseCtx(resources, None, last_sync)
@@ -615,7 +602,7 @@ def iter_templates(
     yield AboutTemplate(base_ctx, EmptyCtx())
     for server in servers:
         yield from iter_server_templates(
-            cfg, server, resources, last_sync, week_ago
+            cfg, server, resources, last_sync, week_ago,
         )
 
 
@@ -661,7 +648,7 @@ def make(db: Database, src: str, dst: str, only_code: t.Optional[str]) -> None:
         for code
         in pick_codes(
             only_code,
-            (server.ServerCode for server in raw_servers.root)
+            (server.ServerCode for server in raw_servers.root),
         )
     ]
 

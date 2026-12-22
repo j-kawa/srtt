@@ -1,6 +1,6 @@
 import time
+import typing as t
 from types import TracebackType
-from typing import AnyStr, Optional, Type, TypeVar
 from urllib.parse import urlencode, urlunsplit
 
 from pydantic import TypeAdapter
@@ -17,10 +17,10 @@ from .models import (
 )
 
 
-T = TypeVar('T')
+T = t.TypeVar("T")
 
 
-def validate_json(data: AnyStr, type_: type[T]) -> T:
+def validate_json(data: t.AnyStr, type_: type[T]) -> T:
     ta = TypeAdapter(type_)
     return ta.validate_json(data)
 
@@ -36,7 +36,11 @@ def load_file(path: str, type_: type[T]) -> T:
 
 class ApiClient:
 
-    def __init__(self, interval: float, user_agent: Optional[str] = None):
+    def __init__(
+            self,
+            interval: float,
+            user_agent: t.Optional[str] = None,
+    ) -> None:
         self.session = Session()
         self.next_request_time_ms = 0
         self.interval_ms = int(interval * 1_000)
@@ -46,14 +50,14 @@ class ApiClient:
         if user_agent is not None:
             self.headers["User-Agent"] = user_agent
 
-    def __enter__(self) -> "ApiClient":
+    def __enter__(self) -> t.Self:
         return self
 
     def __exit__(
             self,
-            exc_type: Optional[Type[BaseException]],
-            exc: Optional[BaseException],
-            traceback: Optional[TracebackType],
+            exc_type: t.Optional[type[BaseException]],
+            exc: t.Optional[BaseException],
+            traceback: t.Optional[TracebackType],
     ) -> None:
         self.close()
 

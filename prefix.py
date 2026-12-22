@@ -7,7 +7,7 @@ PREFIX_WILDCHAR = "x"
 def prefix_matches(prefix: str, string: str) -> bool:
     if len(prefix) != len(string):
         return False
-    for pc, sc in zip(prefix, string):
+    for pc, sc in zip(prefix, string, strict=True):
         if pc == PREFIX_WILDCHAR:
             continue
         if pc != sc:

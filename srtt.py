@@ -79,7 +79,7 @@ def main() -> None:
     with (
             ApiClient(
                 interval=args.request_interval,
-                user_agent=f"srtt/{__version__}"
+                user_agent=f"srtt/{__version__}",
             ) as api,
             Database(args.db) as db,
     ):
