@@ -18,7 +18,7 @@ from external.models import Meta, RawRoutes, RawServers
 from prefix import get_prefixes
 from resources import get_resource_path, get_resources
 from route import Route, RoutePointStatus, StopType, get_routes
-from utils import Orderable, pick_codes, time_secs
+from utils import Orderable, UniqueSet, pick_codes, time_secs
 from vehicles import parse_vehicle
 
 
@@ -87,12 +87,11 @@ class BaseCtx:
         return self.time_offset // timedelta(milliseconds=1)
 
 
+@dataclasses.dataclass(slots=True)
 class Template(t.Generic[TCtx]):
-    TEMPLATE_PATH: str
-
-    def __init__(self, base_ctx: BaseCtx, ctx: TCtx) -> None:
-        self.base_ctx = base_ctx
-        self.ctx = ctx
+    template_path: t.ClassVar[str]
+    base_ctx: BaseCtx
+    ctx: TCtx
 
     def get_output_path(self) -> str:
         raise NotImplementedError
@@ -116,7 +115,7 @@ class Renderer:
         self._ensure_dir_exists(os.path.dirname(dest_path))
 
         print("GEN ", path)
-        env.get_template(tpl.TEMPLATE_PATH).stream(
+        env.get_template(tpl.template_path).stream(
             base_ctx=tpl.base_ctx,
             ctx=tpl.ctx,
         ).dump(dest_path)
@@ -215,7 +214,7 @@ def get_trainsets(
 TOrd = t.TypeVar("TOrd", bound=Orderable)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(slots=True)
 class Range(t.Generic[TOrd]):
     low: TOrd
     high: TOrd
@@ -366,44 +365,66 @@ class TrainCtx:
 
 
 @dataclasses.dataclass(slots=True)
+class PartSelectPart:
+    route_part: int
+    start: str
+    end: str
+    time_span: Range[time]
+
+
+@dataclasses.dataclass(slots=True)
+class PartSelectCtx:
+    server: Server
+    no: str
+    parts: list[PartSelectPart]
+
+
+@dataclasses.dataclass(slots=True)
 class EmptyCtx:
     pass
 
 
 class IndexTemplate(Template[IndexCtx]):
-    TEMPLATE_PATH = "index.html"
+    template_path = "index.html"
 
     def get_output_path(self) -> str:
         return "index.html"
 
 
 class AboutTemplate(Template[EmptyCtx]):
-    TEMPLATE_PATH = "about.html"
+    template_path = "about.html"
 
     def get_output_path(self) -> str:
         return "about.html"
 
 
 class StartTemplate(Template[StartCtx]):
-    TEMPLATE_PATH = "start.html"
+    template_path = "start.html"
 
     def get_output_path(self) -> str:
         return f"{self.ctx.server.code}/tt-by-start.html"
 
 
 class RouteTemplate(Template[RouteCtx]):
-    TEMPLATE_PATH = "route.html"
+    template_path = "route.html"
 
     def get_output_path(self) -> str:
         return f"{self.ctx.server.code}/tt-by-route.html"
 
 
 class TrainTemplate(Template[TrainCtx]):
-    TEMPLATE_PATH = "train.html"
+    template_path = "train.html"
 
     def get_output_path(self) -> str:
         no = format_route_no(self.ctx.no, self.ctx.part)
         return f"{self.ctx.server.code}/train/{no}.html"
+
+
+class PartSelectTemplate(Template[PartSelectCtx]):
+    template_path = "part-select.html"
+
+    def get_output_path(self) -> str:
+        return f"{self.ctx.server.code}/train/{self.ctx.no}.html"
 
 
 def make_start_ctx(
@@ -555,6 +576,39 @@ def iter_train_templates(
         ))
 
 
+def iter_part_select_templates(
+        server: Server,
+        routes: list[Route],
+        base_ctx: BaseCtx,
+) -> t.Iterable[PartSelectTemplate]:
+    route_parts: dict[str, list[PartSelectPart]] = {}
+    for route in routes:
+        if route.route_part is None:
+            continue
+        points = route.get_scenario_points()
+        start_point, end_point = points[0], points[-1]
+        route_parts.setdefault(route.train_no, []).append(PartSelectPart(
+            route_part=route.route_part,
+            start=start_point.get_nice_name(),
+            end=end_point.get_nice_name(),
+            time_span=Range(
+                start_point.get_entry_time(),
+                end_point.get_exit_time(),
+            ),
+        ))
+
+    for no, details in route_parts.items():
+        details.sort(key=lambda p: p.route_part)
+        yield PartSelectTemplate(
+            base_ctx=base_ctx,
+            ctx=PartSelectCtx(
+                server=server,
+                no=no,
+                parts=details,
+            ),
+        )
+
+
 def iter_server_templates(
         cfg: GenConfig,
         server: Server,
@@ -586,6 +640,9 @@ def iter_server_templates(
     yield RouteTemplate(base_ctx, route_ctx)
     yield from iter_train_templates(
         server, routes, adj, trainsets, base_ctx,
+    )
+    yield from iter_part_select_templates(
+        server, routes, base_ctx,
     )
 
 
@@ -621,7 +678,7 @@ def walk_files(directory: str) -> t.Iterable[str]:
             yield os.path.relpath(os.path.join(root, file), directory)
 
 
-def cleanup_files(directory: str, keep: set[str]) -> None:
+def cleanup_files(directory: str, keep: t.AbstractSet[str]) -> None:
     for file in walk_files(directory):
         if file in keep:
             continue
@@ -653,11 +710,11 @@ def make(db: Database, src: str, dst: str, only_code: t.Optional[str]) -> None:
     ]
 
     renderer = Renderer(dst)
-    files = {
+    files = UniqueSet(
         renderer.render(template)
         for template
         in iter_templates(cfg, servers, resources, last_sync)
-    }
+    )
     files.update(copy_resources(dst, resources))
 
     cleanup_files(dst, files)

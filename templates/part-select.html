@@ -1,0 +1,24 @@
+# extends "base.html"
+
+{% block title %}{{ ctx.server.code }} train {{ ctx.no }}{% endblock %}
+
+{% block description %}{{ ctx.server.code }} train {{ ctx.no }} route part selection {% endblock %}
+
+# block body
+<p>
+  Please select the route part:
+</p>
+<ol>
+# for part in ctx.parts
+  <li value="{{ part.route_part }}"><a href="{{ctx.no}}-{{part.route_part}}.html">{{
+    part.start
+  }} to {{
+    part.end
+  }} ({{
+    part.time_span.low.strftime("%H:%M")
+  }}-{{
+    part.time_span.high.strftime("%H:%M")
+  }})</a></li>
+# endfor
+</ol>
+# endblock

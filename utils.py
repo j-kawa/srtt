@@ -3,9 +3,40 @@ import typing as t
 from datetime import datetime
 
 
+T = t.TypeVar("T")
+
+
 class Orderable(t.Protocol):
     def __lt__(self, other: t.Self, /) -> bool:
         pass
+
+
+class UniqueSet(t.MutableSet[T]):
+
+    def __init__(self, iterable: t.Iterable[T] = ()) -> None:
+        self.elems = set[T]()
+        self.update(iterable)
+
+    def __contains__(self, elem: object, /) -> bool:
+        return elem in self.elems
+
+    def __iter__(self) -> t.Iterator[T]:
+        return iter(self.elems)
+
+    def __len__(self) -> int:
+        return len(self.elems)
+
+    def add(self, elem: T, /) -> None:
+        if elem in self.elems:
+            raise ValueError(f"{elem!r} already present")
+        self.elems.add(elem)
+
+    def discard(self, elem: T, /) -> None:
+        self.elems.discard(elem)
+
+    def update(self, elems: t.Iterable[T], /) -> None:
+        for elem in elems:
+            self.add(elem)
 
 
 def pick_codes(
